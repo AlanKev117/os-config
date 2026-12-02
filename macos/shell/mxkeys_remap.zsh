@@ -8,6 +8,8 @@
 
 _mxk_label=com.local.mxkeys-backtick
 _mxk_plist=~/Library/LaunchAgents/$_mxk_label.plist
+# Repo copy of the plist, resolved relative to this file when it is sourced
+_mxk_repo_plist=${${(%):-%x}:A:h:h}/launchagents/$_mxk_label.plist
 _mxk_map='{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000064,"HIDKeyboardModifierMappingDst":0x700000035},{"HIDKeyboardModifierMappingSrc":0x700000035,"HIDKeyboardModifierMappingDst":0x700000064}]}'
 
 _mxk_pid() {
@@ -20,6 +22,21 @@ _mxk_pid() {
 }
 
 _mxk_domain() { print -- "gui/$(id -u)" }
+
+# Install the LaunchAgent from the repo, enable it at login and start it
+mxk-install() {
+  local pid; pid=$(_mxk_pid "$1") || return 1
+  if [[ ! -f $_mxk_repo_plist ]]; then
+    print -u2 "mxk: plist not found at $_mxk_repo_plist"
+    return 1
+  fi
+  launchctl bootout "$(_mxk_domain)/$_mxk_label" 2>/dev/null
+  mkdir -p ~/Library/LaunchAgents
+  cp "$_mxk_repo_plist" "$_mxk_plist" || return 1
+  plutil -replace ProgramArguments.3 -string "{\"ProductID\":$pid}" "$_mxk_plist" || return 1
+  echo "mxk: installed $_mxk_plist (ProductID $pid)"
+  mxk-enable && mxk-start
+}
 
 # Enable at login
 mxk-enable() {
